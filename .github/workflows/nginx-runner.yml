@@ -1,13 +1,51 @@
-name: Deploy static site
+name: Deploy to All ASG Instances
 
 on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  # ---------------------------------------------------------
+  # JOB 1: Discover all healthy instances in the ASG
+  # ---------------------------------------------------------
+  discover-instances:
+    # This runs on just ONE of your runners to execute the AWS CLI command
     runs-on: [self-hosted, asg-runner]
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.instance_ids }}
     steps:
+      - name: Fetch In-Service Instance IDs
+        id: set-matrix
+        run: |
+          ASG_NAME="gh-runner-asg" # <-- REPLACE WITH YOUR ACTUAL ASG NAME
+          REGION="ap-south-1"
+          
+          # Query AWS for healthy instances and compress it into a JSON array 
+          # Example output: ["i-06b812af8405f45e9", "i-0abcd1234efgh5678"]
+          JSON_ARRAY=$(aws autoscaling describe-auto-scaling-groups \
+            --auto-scaling-group-names "$ASG_NAME" \
+            --region "$REGION" \
+            --query "AutoScalingGroups[0].Instances[?LifecycleState=='InService'].InstanceId" \
+            --output json | jq -c .)
+          
+          echo "Found instances: $JSON_ARRAY"
+          
+          # Pass the JSON array to the output so Job 2 can use it
+          echo "instance_ids=$JSON_ARRAY" >> $GITHUB_OUTPUT
 
+  # ---------------------------------------------------------
+  # JOB 2: Deploy to every instance simultaneously
+  # ---------------------------------------------------------
+  deploy:
+    needs: discover-instances
+    strategy:
+      # This tells GitHub to spawn a new job for EVERY item in the JSON array
+      matrix:
+        instance: ${{ fromJSON(needs.discover-instances.outputs.matrix) }}
+        
+    # THE MAGIC: This dynamically targets the exact Instance ID label!
+    runs-on: [self-hosted, "${{ matrix.instance }}"]
+    
+    steps:
       - name: Write index.html
         run: |
           sudo tee /usr/share/nginx/html/index.html > /dev/null << 'EOF'
@@ -15,7 +53,7 @@ jobs:
           <html>
             <head><title>ASG Runner Deploy</title></head>
             <body>
-              <h1>Deployed via GitHub Actions self-hosted runner</h1>
+              <h1>Deployed via GitHub Actions Matrix</h1>
               <p>Instance ID: INSTANCE_ID_PLACEHOLDER</p>
             </body>
           </html>
