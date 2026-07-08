@@ -1,0 +1,16 @@
+name: Test self-hosted runner
+
+on:
+  workflow_dispatch:   # lets you trigger it manually from the Actions tab
+
+jobs:
+  say-hello:
+    runs-on: [self-hosted, asg-runner]
+    steps:
+      - name: Who am I and where am I running
+        run: |
+          echo "Hostname: $(hostname)"
+          echo "Instance ID: $(curl -s -H \"X-aws-ec2-metadata-token: $(curl -sX PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')\" http://169.254.169.254/latest/meta-data/instance-id)"
+          whoami
+          pwd
+          uptime
