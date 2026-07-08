@@ -2,7 +2,7 @@
 
 This repository implements a self-healing AWS-hosted GitHub Actions runner fleet that automatically registers EC2 instances as GitHub self-hosted runners and deregisters them during shutdown. The goal is to support dynamic scaling with an Auto Scaling Group (ASG) while providing a consistent deployment surface via GitHub Actions.
 
-![Architecture Diagram](docs/images/arch.png)
+![Architecture Diagram](images/arch.png)
 
 ## Core components
 
