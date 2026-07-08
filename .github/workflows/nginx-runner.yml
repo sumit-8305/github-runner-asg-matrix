@@ -7,8 +7,6 @@ jobs:
   deploy:
     runs-on: [self-hosted, asg-runner]
     steps:
-      - name: Install nginx
-        run: sudo dnf install -y nginx
 
       - name: Write index.html
         run: |
@@ -29,8 +27,7 @@ jobs:
           INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
           sudo sed -i "s/INSTANCE_ID_PLACEHOLDER/$INSTANCE_ID/" /usr/share/nginx/html/index.html
 
-      - name: Enable and start nginx
+      - name: Restart nginx to serve new content
         run: |
-          sudo systemctl enable nginx
-          sudo systemctl start nginx
+          sudo systemctl restart nginx
           sudo systemctl status nginx --no-pager
